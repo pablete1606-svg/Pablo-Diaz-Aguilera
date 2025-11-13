@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <!-- Meta básicos y SEO -->
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Calculadora de Nota Final — Calcula qué necesitas para aprobar</title>
+  <meta name="description" content="Introduce tus notas y ponderaciones y descubre al instante qué nota necesitas en lo que queda para aprobar. Herramienta gratuita, rápida y móvil." />
+  <meta name="keywords" content="calcular nota final, nota necesaria para aprobar, calculadora de notas, calcular promedio, qué nota necesito" />
+  <link rel="canonical" href="https://tudominio.com/" />
+
+  <!-- Preconnect/Load fonts (optimización de rendimiento) -->
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+  <!-- Estilos -->
+  <link rel="stylesheet" href="style.css">
+
+  <!-- JSON-LD (schema.org) para mejorar indexación como herramienta web -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Calculadora de Nota Final",
+    "url": "https://tudominio.com/",
+    "description": "Calcula qué nota necesitas para aprobar con tus ponderaciones. Gratis y rápido.",
+    "applicationCategory": "EducationApplication",
+    "operatingSystem": "All",
+    "author": {
+      "@type": "Person",
+      "name": "GradeBooster"
+    }
+  }
+  </script>
+
+  <!-- Placeholder para Google Analytics / GA4 (pega tu script aquí más tarde) -->
+  <!-- <script async src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-XXXXXXXXXX');
+  </script> -->
+
+  <!-- Instrucción para crawlers -->
+  <meta name="robots" content="index, follow" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <h1 class="logo">Calculadora de <span>Nota Final</span></h1>
+      <p class="subtitle">Introduce tus notas y ponderaciones — te decimos exactamente qué necesitas sacar.</p>
+    </div>
+  </header>
+
+  <main class="container main-grid" aria-live="polite">
+    <section class="card main-card" aria-labelledby="calc-title">
+      <h2 id="calc-title">Calculadora de nota final</h2>
+
+      <!-- Lugar para anuncio superior (inserta AdSense aquí) -->
+      <div class="ad-slot ad-top" aria-hidden="true">
+        <!-- AD-SLOT TOP - Insertar código de AdSense aquí más tarde -->
+      </div>
+
+      <!-- Formulario dinámico de componentes -->
+      <form id="grade-form" class="grade-form" onsubmit="return false;" aria-describedby="instructions">
+        <p id="instructions" class="instructions">Añade las evaluaciones que tengas (parciales, tareas, examen final). Los porcentajes deben sumar 100 o menos. Si dejas peso en blanco, será considerado «lo que falta».</p>
+
+        <div id="rows" class="rows">
+          <!-- Filas generadas desde JS. Preview: al cargar habrá 2 filas por defecto -->
+        </div>
+
+        <div class="controls">
+          <button id="add-row" class="btn btn-outline" type="button">+ Añadir evaluación</button>
+          <button id="reset" class="btn btn-ghost" type="button">Restablecer</button>
+        </div>
+
+        <div class="target-row">
+          <label for="target">Nota objetivo (ej. 7.0)</label>
+          <input id="target" name="target" inputmode="decimal" pattern="^\d+(\.\d+)?$" placeholder="Nota que quieres obtener (ej. 7)" value="5.0" aria-label="Nota objetivo">
+        </div>
+
+        <div class="actions">
+          <button id="calculate" class="btn btn-primary" type="button">Calcular</button>
+          <button id="recalculate" class="btn btn-secondary" type="button" style="display:none">Calcular de nuevo</button>
+        </div>
+      </form>
+
+      <!-- Resultado -->
+      <div id="result" class="result" role="status" aria-live="polite" hidden>
+        <!-- Contenido generado por JS -->
+      </div>
+
+      <!-- Lugar para anuncio debajo del resultado -->
+      <div class="ad-slot ad-result" aria-hidden="true">
+        <!-- AD-SLOT RESULT - Inserta AdSense aquí -->
+      </div>
+
+      <!-- Texto SEO / contenido explicativo (útil para posicionar) -->
+      <section class="seo-text">
+        <h3>¿Cómo se calcula la nota final?</h3>
+        <p>La nota final se calcula multiplicando cada nota por su peso (porcentaje) y sumando los resultados. Si todavía te quedan evaluaciones por rendir, esta herramienta te dice la nota que necesitas sacar en lo restante para alcanzar tu objetivo.</p>
+        <h3>Consejos rápidos para subir tu nota</h3>
+        <ul>
+          <li>Prioriza las evaluaciones con mayor ponderación.</li>
+          <li>Practica exámenes anteriores para identificar temas clave.</li>
+          <li>Divide el estudio en sesiones cortas y específicas.</li>
+        </ul>
+      </section>
+    </section>
+
+    <!-- Barra lateral: sugerencias, enlaces y anuncio (visible en pantallas grandes) -->
+    <aside class="card sidebar" aria-label="Recursos y enlaces">
+      <h3>Herramientas útiles</h3>
+      <ul>
+        <li><a href="#" id="share-whatsapp">Compartir en WhatsApp</a></li>
+        <li><a href="#" id="share-tiktok">Compartir en TikTok</a></li>
+        <li><a href="#" id="bookmark">Guardar esta herramienta</a></li>
+      </ul>
+
+      <div class="ad-slot ad-side" aria-hidden="true">
+        <!-- AD-SLOT SIDE - Inserta AdSense aquí -->
+      </div>
+    </aside>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>© <span id="year"></span> GradeBooster · Herramienta gratuita para estudiantes</p>
+      <p><small>Hecho para móviles. Privacidad: no guardamos tus datos. Esta herramienta solo realiza cálculos en tu navegador.</small></p>
+    </div>
+  </footer>
+
+  <!-- Script principal -->
+  <script src="script.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,251 @@
+/* script.js
+   Lógica de la calculadora:
+   - Soporta filas dinámicas: usuario añade tantas evaluaciones como quiera.
+   - Cada fila: nombre, nota (si ya está), peso (porcentaje).
+   - Calcula la nota requerida para lo que falte (la suma de pesos < 100).
+   - Maneja casos límite (ya aprobado, imposible, sin peso restante).
+   - Genera texto amigable listo para compartir.
+*/
+
+/* ==== UTILIDADES ==== */
+// Formatea números con 2 decimales (cálculos con precisión)
+function fmt(n, decimals=2){
+  return Math.round((Number(n) + Number.EPSILON) * Math.pow(10,decimals)) / Math.pow(10,decimals);
+}
+
+/* ==== DOM ==== */
+const rowsEl = document.getElementById('rows');
+const addRowBtn = document.getElementById('add-row');
+const calculateBtn = document.getElementById('calculate');
+const recalcBtn = document.getElementById('recalculate');
+const resetBtn = document.getElementById('reset');
+const resultEl = document.getElementById('result');
+const targetInput = document.getElementById('target');
+const yearEl = document.getElementById('year');
+
+yearEl.textContent = new Date().getFullYear();
+
+/* ==== INICIALIZACIÓN: 2 filas por defecto ==== */
+function createRow(name='', score='', weight=''){
+  // Estructura: nombre | nota | peso | eliminar
+  const row = document.createElement('div');
+  row.className = 'row';
+
+  const nameInput = document.createElement('input');
+  nameInput.type = 'text';
+  nameInput.placeholder = name || 'Nombre (ej. Parcial 1)';
+  nameInput.className = 'row-name';
+  nameInput.value = name;
+
+  const scoreInput = document.createElement('input');
+  scoreInput.type = 'text';
+  scoreInput.inputMode = 'decimal';
+  scoreInput.placeholder = 'Nota (ej. 6.5)';
+  scoreInput.className = 'row-score';
+  scoreInput.value = score;
+
+  const weightInput = document.createElement('input');
+  weightInput.type = 'text';
+  weightInput.inputMode = 'numeric';
+  weightInput.placeholder = '%';
+  weightInput.className = 'row-weight';
+  weightInput.value = weight;
+
+  const removeBtn = document.createElement('button');
+  removeBtn.type = 'button';
+  removeBtn.className = 'btn btn-ghost';
+  removeBtn.textContent = '✕';
+  removeBtn.setAttribute('aria-label','Eliminar evaluación');
+
+  removeBtn.addEventListener('click', () => {
+    rowsEl.removeChild(row);
+  });
+
+  row.appendChild(nameInput);
+  row.appendChild(scoreInput);
+  row.appendChild(weightInput);
+  row.appendChild(removeBtn);
+
+  return row;
+}
+
+function addDefaultRows(){
+  rowsEl.innerHTML = '';
+  rowsEl.appendChild(createRow('Parcial 1', '', '20'));
+  rowsEl.appendChild(createRow('Parcial 2', '', '30'));
+}
+addDefaultRows();
+
+/* ==== EVENTOS ==== */
+addRowBtn.addEventListener('click', () => {
+  rowsEl.appendChild(createRow('Nueva evaluación', '', ''));
+});
+
+resetBtn.addEventListener('click', () => {
+  addDefaultRows();
+  targetInput.value = '5.0';
+  resultEl.hidden = true;
+  recalcBtn.style.display = 'none';
+});
+
+calculateBtn.addEventListener('click', calculate);
+recalcBtn.addEventListener('click', calculate);
+
+/* ==== LÓGICA DE CÁLCULO ==== */
+function calculate(){
+  // Leer filas
+  const rowNodes = Array.from(rowsEl.querySelectorAll('.row'));
+  const components = rowNodes.map(r => {
+    const name = r.querySelector('.row-name').value.trim() || 'Evaluación';
+    const scoreRaw = r.querySelector('.row-score').value.trim();
+    const weightRaw = r.querySelector('.row-weight').value.trim();
+    const score = scoreRaw === '' ? null : Number(scoreRaw.replace(',', '.'));
+    const weight = weightRaw === '' ? null : Number(weightRaw.replace(',', '.'));
+    return {name, score, weight};
+  });
+
+  const targetRaw = targetInput.value.trim();
+  const target = targetRaw === '' ? 5.0 : Number(targetRaw.replace(',', '.'));
+
+  // Validaciones básicas
+  for (const c of components){
+    if (c.score !== null && (isNaN(c.score) || c.score < 0 || c.score > 10)){
+      alert('Introduce notas válidas entre 0 y 10. Usa punto o coma para decimales.');
+      return;
+    }
+    if (c.weight !== null && (isNaN(c.weight) || c.weight < 0 || c.weight > 100)){
+      alert('Introduce porcentajes válidos entre 0 y 100.');
+      return;
+    }
+  }
+  if (isNaN(target) || target < 0 || target > 10){
+    alert('Introduce una nota objetivo válida entre 0 y 10.');
+    return;
+  }
+
+  // Cálculo: sumamos contribuciones ya conocidas
+  let knownWeightedSum = 0;   // suma de (nota * peso)
+  let knownWeightTotal = 0;   // suma de pesos con nota
+  let specifiedWeightTotal = 0; // suma de pesos especificados (con o sin nota)
+  let unspecifiedWeightCount = 0;
+
+  components.forEach(c => {
+    if (c.weight !== null){
+      specifiedWeightTotal += c.weight;
+      if (c.score !== null){
+        knownWeightedSum += c.score * (c.weight / 100);
+        knownWeightTotal += c.weight;
+      }
+    } else {
+      // peso no especificado => se considera parte de lo que falta (sin % concreto)
+      unspecifiedWeightCount += 1;
+    }
+  });
+
+  // Peso restante en porcentaje
+  let remainingWeightPct = 100 - specifiedWeightTotal;
+  // Si hay filas sin peso, las consideramos parte del restante (su suma aún es remainingWeightPct)
+  // Si specifiedWeightTotal > 100 => error
+  if (specifiedWeightTotal > 100 + 1e-6){
+    resultEl.hidden = false;
+    resultEl.innerHTML = `<div class="big">Error: los porcentajes superan 100%</div><div class="small">Revisa los porcentajes introducidos.</div>`;
+    return;
+  }
+
+  // Nota que ya tienes como promedio parcial (ponderado)
+  const currentAverage = knownWeightedSum; // ya está en escala 0..10 (porque multiplicamos por peso/100)
+
+  // Si no hay peso restante (specifiedWeightTotal == 100 y no hay pesos vacíos)
+  if (Math.abs(remainingWeightPct) < 1e-6){
+    // Todo ya ponderado: comprobamos si alcanzas el objetivo
+    if (fmt(currentAverage,3) >= target - 1e-6){
+      resultEl.hidden = false;
+      resultEl.innerHTML = `<div class="big">¡Ya has alcanzado tu objetivo! ✅</div><div class="small">Tu nota final estimada sería <strong>${fmt(currentAverage,2)}</strong>.</div>`;
+      recalcBtn.style.display = 'inline-block';
+      return;
+    } else {
+      // No hay peso restante y no alcanzas el objetivo -> imposible
+      resultEl.hidden = false;
+      resultEl.innerHTML = `<div class="big">Imposible alcanzar ${target}</div><div class="small">Con las notas y pesos actuales tu nota final sería ${fmt(currentAverage,2)} y no hay evaluaciones restantes.</div>`;
+      recalcBtn.style.display = 'inline-block';
+      return;
+    }
+  }
+
+  // Ahora, asumimos que todo el peso restante se corresponde al/los elementos sin nota
+  // Sea X la nota promedio requerida en el resto:
+  // final = currentAverage + X * (remainingWeightPct/100)
+  // querremos: final >= target  =>  X >= (target - currentAverage) / (remainingWeightPct/100)
+  const neededRaw = (target - currentAverage) / (remainingWeightPct/100);
+  const needed = neededRaw;
+
+  // Casos límite:
+  if (needed <= 0){
+    // ya alcanzas el objetivo incluso sin necesidad de sacar más
+    resultEl.hidden = false;
+    resultEl.innerHTML = `<div class="big">¡Estás por encima del objetivo! 🎉</div><div class="small">Con tus notas actuales tu nota final estimada sería ${fmt(currentAverage,2)}. No necesitas sacar nada más para lograr ${target}.</div>`;
+    recalcBtn.style.display = 'inline-block';
+    return;
+  }
+  if (needed > 10){
+    // Necesitarías más de 10 en lo restante -> imposible
+    resultEl.hidden = false;
+    resultEl.innerHTML = `<div class="big">Necesitarías un ${fmt(needed,2)}</div><div class="small">Imposible: requerirías más de 10 en lo que falta para alcanzar ${target}. Intenta negociar revisión o mejorar otras evaluaciones.</div>`;
+    recalcBtn.style.display = 'inline-block';
+    return;
+  }
+
+  // Resultado normal: mostramos lo que necesitas y ejemplos
+  // Ejemplos: si sacas X, tu nota final será...
+  const sampleIfGet = (x) => fmt(currentAverage + x * (remainingWeightPct/100), 2);
+
+  resultEl.hidden = false;
+  resultEl.innerHTML = `
+    <div class="big">Necesitas un <strong>${fmt(needed,2)}</strong> en lo que queda (promedio) para alcanzar ${target}.</div>
+    <div class="small">Tu promedio actual (ponderado) es <strong>${fmt(currentAverage,2)}</strong>. Resto: <strong>${fmt(remainingWeightPct,2)}%</strong>.</div>
+    <hr style="margin:10px 0; border:0; border-top:1px solid #edf6ff;">
+    <div class="small">Si sacas <strong>${fmt(needed,2)}</strong> → nota final ≈ <strong>${fmt(target,2)}</strong></div>
+    <div class="small">Si sacas 8.0 → nota final ≈ <strong>${sampleIfGet(8.0)}</strong></div>
+    <div style="margin-top:8px;">
+      <button id="share-result" class="btn btn-outline">Compartir resultado</button>
+      <button id="copy-result" class="btn btn-ghost">Copiar resultado</button>
+    </div>
+  `;
+  recalcBtn.style.display = 'inline-block';
+
+  // Attach share & copy handlers
+  document.getElementById('copy-result').addEventListener('click', () => {
+    const text = `Necesito un ${fmt(needed,2)} para alcanzar ${target}. Calcula tu nota en: ${location.origin}${location.pathname}`;
+    navigator.clipboard.writeText(text).then(()=> alert('Resultado copiado al portapapeles'));
+  });
+
+  document.getElementById('share-result').addEventListener('click', () => {
+    const text = `Necesito un ${fmt(needed,2)} para alcanzar ${target}. Pruébalo aquí: ${location.origin}${location.pathname}`;
+    // Intentamos compartir nativo, si no copiamos
+    if (navigator.share){
+      navigator.share({ title: '¿Qué nota necesito?', text: text, url: location.href }).catch(()=>{});
+    } else {
+      navigator.clipboard.writeText(text).then(()=> alert('Enlace copiado para compartir'));
+    }
+  });
+}
+
+/* ==== SHARES LATERALES ==== */
+document.getElementById('share-whatsapp').addEventListener('click', (e) => {
+  e.preventDefault();
+  const url = encodeURIComponent(location.href);
+  const text = encodeURIComponent('Descubre qué nota necesitas para aprobar 👉 ');
+  window.open(`https://api.whatsapp.com/send?text=${text}${url}`,'_blank');
+});
+document.getElementById('share-tiktok').addEventListener('click', (e) => {
+  e.preventDefault();
+  // TikTok no tiene share directo a URL como whatsapp; dejamos copiar
+  navigator.clipboard.writeText(`Mira esta calculadora: ${location.href}`).then(()=> alert('Enlace copiado. Pega en TikTok o Instagram.'));
+});
+
+/* ==== Mejoras futuras (comentadas):
+ - Integrar histórial localStorage para guardar notas del usuario.
+ - Agregar validación por país/escala (si usas 0-100 o 0-10).
+ - Añadir opción "peso automático" para dividir el resto entre X evaluaciones.
+ - Añadir modal con micro-consejos (SEO/UX).
+*/
